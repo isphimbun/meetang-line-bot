@@ -557,6 +557,27 @@ def get_recent(limit=20, user_id=None, household_id=None):
 
 
 
+def get_transactions(month=None, limit=50, offset=0, user_id=None, household_id=None):
+    """รายการทั้งหมดแบบแบ่งหน้า (month=None → ทุกเดือน) → {'items','total'}"""
+    scope, params = _scope(user_id, household_id)
+    where = scope; qp = list(params)
+    if month:
+        where += ' AND substr(CAST(occurred_at AS TEXT),1,7)=?'; qp.append(month)
+    limit = max(1, min(int(limit), 200)); offset = max(0, int(offset))
+    with conn() as c:
+        rows = c.execute(f'SELECT * FROM transactions WHERE {where} ORDER BY occurred_at DESC,id DESC LIMIT ? OFFSET ?', qp + [limit, offset]).fetchall()
+        total = c.execute(f'SELECT COUNT(*) FROM transactions WHERE {where}', qp).fetchone()[0]
+    return {'items': [dict(r) for r in rows], 'total': int(total or 0)}
+
+
+def get_last_entered_id(user_id=None, household_id=None):
+    """id ของรายการที่เพิ่งบันทึกล่าสุด (เรียงตามลำดับที่บันทึก ไม่ใช่วันที่ในรายการ)"""
+    scope, params = _scope(user_id, household_id)
+    with conn() as c:
+        r = c.execute(f'SELECT id FROM transactions WHERE {scope} ORDER BY id DESC LIMIT 1', params).fetchone()
+    return r[0] if r else None
+
+
 def get_all_user_ids():
     with conn() as c:
         rows = c.execute("SELECT user_id FROM users WHERE user_id IS NOT NULL AND user_id <> ''").fetchall()

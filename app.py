@@ -8,7 +8,7 @@ import requests
 from database import (init_db, upsert_user, create_household, join_household, get_active_household,
                       get_user_households, set_active_household, add_transaction, get_summary, get_recent,
                       get_commands, add_command, update_command, delete_command, find_command,
-                      get_categories, delete_transaction, set_display_name, get_household, get_settlement,
+                      get_categories, delete_transaction, get_transactions, get_last_entered_id, set_display_name, get_household, get_settlement,
                       rename_household, delete_household, leave_household, is_household_admin,
                       get_member_permissions, set_member_features, set_member_role, user_has_feature, get_all_user_ids, get_mortgage, is_super_admin, get_global_feature_permissions, set_global_feature, is_super_admin, get_global_feature_permissions, set_global_feature, global_user_has_feature, save_mortgage, add_mortgage_payment, mortgage_forecast, get_house_insurance,
     insurance_forecast, add_house_insurance_payment, delete_house_insurance, add_house_insurance, get_house_expenses, add_house_expense, get_installments, add_installment, add_installment_payment, update_mortgage_payment, delete_mortgage_payment, ensure_schema, reminder_seen, reminder_mark, _mortgage_base, mortgage_interest_by_year, recalc_mortgage_payments, recalc_insurance_payments, update_house_insurance_payment, delete_house_insurance_payment)
@@ -250,9 +250,23 @@ def api_household(household_id: int, user_id: str):
         raise HTTPException(status_code=403, detail='not a household member')
     return h
 
+def _require_member(user_id, household_id):
+    if household_id is None: return
+    h = get_household(household_id)
+    if not h or not any(m['user_id'] == user_id for m in h.get('members', [])):
+        raise HTTPException(status_code=403, detail='not a household member')
+
+@app.get('/api/transactions')
+def api_transactions(month: str | None = None, limit: int = 50, offset: int = 0, user_id: str | None = None, household_id: int | None = None):
+    _require_member(user_id, household_id)
+    return get_transactions(month or None, limit, offset, user_id=user_id, household_id=household_id)
+
 @app.delete('/api/transactions/{tx_id}')
 def api_delete(tx_id: int, user_id: str | None = None, household_id: int | None = None):
-    return {'deleted': delete_transaction(tx_id, user_id=user_id, household_id=household_id)}
+    _require_member(user_id, household_id)
+    if not delete_transaction(tx_id, user_id=user_id, household_id=household_id):
+        raise HTTPException(status_code=404, detail='ไม่พบรายการนี้ หรือไม่มีสิทธิ์ลบ')
+    return {'deleted': True}
 
 @app.get('/api/commands')
 def api_commands(user_id: str, household_id: int | None = None):
@@ -623,8 +637,8 @@ async def handle_event(event):
             payer_name=next((m.get('display_name') for m in (h or {}).get('members',[]) if m['user_id']==user_id), None)
             reply(event['replyToken'], [transaction_flex(tx,h,payer_name)]); return
         if cmd and cmd['action'] == 'delete_latest' and not arg:
-            h,hid=active_scope(user_id); rows=get_recent(1,user_id=user_id,household_id=hid)
-            ok=bool(rows and delete_transaction(rows[0]['id'],user_id=user_id,household_id=hid))
+            h,hid=active_scope(user_id); last_id=get_last_entered_id(user_id=user_id,household_id=hid)
+            ok=bool(last_id and delete_transaction(last_id,user_id=user_id,household_id=hid))
             reply(event['replyToken'], [{'type':'text','text':'ลบรายการล่าสุดเรียบร้อย 🗑️' if ok else 'ยังไม่มีรายการให้ลบครับ'}]); return
         if text in ('เพิ่มรายการ','add'):
             reply(event['replyToken'], [{'type':'text','text':'💰 เพิ่มรายการ\n\nพิมพ์ได้เลย เช่น\n• กินข้าว 120\n• เติมน้ำมัน 500\n• เงินเดือนเข้า 30000\n\nMeeTang จะบันทึกเข้าบ้านที่กำลังใช้งานอยู่ครับ 🐰'}]); return

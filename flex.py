@@ -79,7 +79,7 @@ def summary_flex(s, household=None):
 
 
 def recent_flex(rows, household=None):
-    title='📋 รายการล่าสุด (10 รายการ)'
+    title='📋 รายการล่าสุด (10 รายการ)\nลบ: พิมพ์ “ลบ เลข#”'
     if household: title += f"\n🏠 {household.get('name','')}"
     body=[_txt(title,'lg','#3A2A30','bold',True)]
     icons={'อาหาร':'🍽️','เครื่องดื่ม':'☕','ของใช้':'🛒','เดินทาง':'🚗','ช้อปปิ้ง':'🛍️','บันเทิง':'🎬','บ้าน':'🏠'}
@@ -92,7 +92,7 @@ def recent_flex(rows, household=None):
         body.append({'type':'box','layout':'horizontal','margin':'md','alignItems':'center','contents':[
             _txt(str(i),'xs','#9A9096',None,False,None,1),
             _txt(icons.get(cat,'📦'),'md','#3B3338',None,False,None,1),
-            {'type':'box','layout':'vertical','flex':5,'contents':[_txt(name,'sm','#3B3338','bold',True),_txt(f'{cat} · {date}','xs','#9A9096')]},
+            {'type':'box','layout':'vertical','flex':5,'contents':[_txt(name,'sm','#3B3338','bold',True),_txt(f'{cat} · {date} · #{r.get("id","-")}','xs','#9A9096')]},
             _txt(f'{sign}{_money(r.get("amount"))}','sm',color,'bold',False,None,2,'end')
         ]})
     body.append({'type':'box','layout':'horizontal','spacing':'sm','margin':'lg','contents':[
