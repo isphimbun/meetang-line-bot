@@ -1208,6 +1208,12 @@ def add_house_expense(user_id, household_id, data):
         cur=c.execute('INSERT INTO house_expenses(household_id,expense_date,expense_type,description,amount,note) VALUES(?,?,?,?,?,?)',(household_id,data.get('expense_date') or datetime.now(TZ).date().isoformat(),data.get('expense_type','อื่นๆ'),data.get('description',''),float(data.get('amount') or 0),data.get('note',''))); c.commit()
         return dict(c.execute('SELECT * FROM house_expenses WHERE id=?',(cur.lastrowid,)).fetchone())
 
+def delete_house_expense(user_id, household_id, expense_id):
+    """ลบค่าใช้จ่ายบ้าน 1 รายการ — ผู้ที่มีสิทธิ์ loan ของบ้านนี้ (เหมือนตอนเพิ่ม)"""
+    if not user_has_feature(user_id, household_id, 'loan'): return False
+    with conn() as c:
+        cur=c.execute('DELETE FROM house_expenses WHERE id=? AND household_id=?',(int(expense_id),household_id)); c.commit(); return cur.rowcount>0
+
 def mortgage_forecast(mortgage, months=360, extra_monthly=0.0):
     """ตารางผ่อนบ้าน: งวดที่จ่ายจริงใช้ค่าที่บันทึก (actual=True) งวดต่อไปคิดดอกเบี้ยรายวันจากยอดคงเหลือจริง
     extra_monthly = จำลองโปะเพิ่มทุกงวดในอนาคต; ถ้าค่างวดไม่พอจ่ายดอกเบี้ยจะหยุดตารางและติดธง stalled"""
@@ -1285,6 +1291,23 @@ def add_installment_payment(user_id, household_id, data):
     with conn() as c:
         _insert(c,'installment_payments',{'plan_id':plan_id,'payment_date':payment_date,'amount':amount,'principal':principal,'interest':interest,'note':data.get('note',''),'manual':bool(manual)}); c.commit()
     return get_installments(household_id)
+
+def delete_installment_payment(user_id, household_id, payment_id):
+    """ลบงวดผ่อน 1 งวด — ผู้ที่มีสิทธิ์ installment ของบ้านนี้ (เหมือนตอนบันทึก)"""
+    if not user_has_feature(user_id, household_id, 'installment'): return False
+    with conn() as c:
+        cur=c.execute('DELETE FROM installment_payments WHERE id=? AND plan_id IN (SELECT id FROM installment_plans WHERE household_id=?)',(int(payment_id),household_id)); c.commit(); return cur.rowcount>0
+
+def delete_installment(user_id, household_id, plan_id):
+    """ลบแผนผ่อนทั้งรายการ (รวมงวดที่จ่ายทั้งหมด) — เฉพาะ owner/admin ของบ้าน"""
+    if not is_household_admin(user_id, household_id): return False
+    pid=int(plan_id)
+    with conn() as c:
+        ok=c.execute('SELECT 1 FROM installment_plans WHERE id=? AND household_id=?',(pid,household_id)).fetchone()
+        if not ok: return False
+        c.execute('DELETE FROM installment_payments WHERE plan_id=?',(pid,))
+        c.execute('DELETE FROM installment_plans WHERE id=? AND household_id=?',(pid,household_id))
+        c.commit(); return True
 
 def get_categories(): return CATEGORIES
 

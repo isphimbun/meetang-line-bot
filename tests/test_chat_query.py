@@ -19,9 +19,9 @@ def test_classify_does_not_hijack_entries_or_commands():
         assert classify(t) is None, t
 
 def test_classify_edit_and_tax():
-    assert classify('แก้ 123 150')==('edit',{'id':123,'amount':150.0,'category':None})
-    assert classify('แก้ล่าสุด 1,250.50 หมวด อาหาร')==('edit',{'id':None,'amount':1250.5,'category':'อาหาร'})
-    assert classify('แก้ 5 หมวด เดินทาง')==('edit',{'id':5,'amount':None,'category':'เดินทาง'})
+    assert classify('แก้ 123 150')==('edit',{'id':123,'amount':150.0,'category':None,'fx_rate':None,'original_amount':None,'pay_method':None})
+    assert classify('แก้ล่าสุด 1,250.50 หมวด อาหาร')==('edit',{'id':None,'amount':1250.5,'category':'อาหาร','fx_rate':None,'original_amount':None,'pay_method':None})
+    assert classify('แก้ 5 หมวด เดินทาง')==('edit',{'id':5,'amount':None,'category':'เดินทาง','fx_rate':None,'original_amount':None,'pay_method':None})
     assert 'ไม่รู้จักหมวด' in classify('แก้ 5 หมวด xyz')[1]['error'] and classify('แก้ล่าสุด')is None
     assert classify('สรุปดอกเบี้ยบ้าน')==('tax',{'year':None,'share':1})
     assert classify('สรุปดอกเบี้ยบ้าน 2569 หาร 2')==('tax',{'year':2026,'share':2})

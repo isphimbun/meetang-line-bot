@@ -11,7 +11,7 @@ from database import (init_db, upsert_user, create_household, join_household, ge
                       get_categories, delete_transaction, get_transactions, get_last_entered_id, set_display_name, get_household, get_settlement,
                       rename_household, delete_household, leave_household, is_household_admin,
                       get_member_permissions, set_member_features, set_member_role, user_has_feature, get_all_user_ids, get_mortgage, is_super_admin, get_global_feature_permissions, set_global_feature, is_super_admin, get_global_feature_permissions, set_global_feature, global_user_has_feature, save_mortgage, add_mortgage_payment, mortgage_forecast, get_house_insurance,
-    insurance_forecast, add_house_insurance_payment, delete_house_insurance, add_house_insurance, get_house_expenses, add_house_expense, get_installments, add_installment, add_installment_payment, update_mortgage_payment, delete_mortgage_payment, ensure_schema, reminder_seen, reminder_mark, _mortgage_base, mortgage_interest_by_year, recalc_mortgage_payments, recalc_insurance_payments, update_house_insurance_payment, delete_house_insurance_payment)
+    insurance_forecast, add_house_insurance_payment, delete_house_insurance, add_house_insurance, get_house_expenses, add_house_expense, get_installments, add_installment, add_installment_payment, update_mortgage_payment, delete_mortgage_payment, ensure_schema, reminder_seen, reminder_mark, _mortgage_base, mortgage_interest_by_year, recalc_mortgage_payments, recalc_insurance_payments, update_house_insurance_payment, delete_house_insurance_payment, delete_house_expense, delete_installment_payment, delete_installment)
 from ai import parse_text, parse_slip, slip_enabled
 from split_utils import parse_split_instruction
 from chat_actions import handle_house_chat
@@ -320,6 +320,16 @@ async def api_add_installment_payment(request: Request):
     notify_installment_payment(hid,user_id,row,payload.get('plan_id'),payload.get('amount'))
     return {'plans':row}
 
+@app.delete('/api/installments/payment/{payment_id}')
+async def api_delete_installment_payment(payment_id:int, user_id:str, household_id:int):
+    if not delete_installment_payment(user_id,household_id,payment_id): raise HTTPException(status_code=403,detail='ลบไม่ได้ (ไม่พบงวด หรือไม่มีสิทธิ์)')
+    return {'ok':True}
+
+@app.delete('/api/installments/{plan_id}')
+async def api_delete_installment(plan_id:int, user_id:str, household_id:int):
+    if not delete_installment(user_id,household_id,plan_id): raise HTTPException(status_code=403,detail='ลบไม่ได้ (เฉพาะแอดมินบ้าน)')
+    return {'ok':True}
+
 @app.get('/api/loan')
 def api_loan(user_id: str, household_id: int, extra_monthly: float | None = None):
     if not user_has_feature(user_id, household_id, 'loan'):
@@ -465,6 +475,11 @@ async def api_loan_expense(request: Request):
     if row is None: raise HTTPException(status_code=400, detail='save failed')
     notify_house_expense(hid,user_id,row)
     return row
+
+@app.delete('/api/loan/expense/{expense_id}')
+async def api_delete_loan_expense(expense_id:int, user_id:str, household_id:int):
+    if not delete_house_expense(user_id,household_id,expense_id): raise HTTPException(status_code=403,detail='ลบไม่ได้ (ไม่พบรายการ หรือไม่มีสิทธิ์)')
+    return {'ok':True}
 
 @app.get('/api/features/me')
 def api_my_features(user_id: str):
